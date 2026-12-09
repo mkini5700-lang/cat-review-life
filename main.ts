@@ -1,54 +1,71 @@
+// Your Cat's One-Line Review of Your Life Choices — make.fun entry.
+//
+// The program writes the review a cat would give its human to
+// /output/entry.txt (or $MAKEFUN_OUTPUT_DIR/entry.txt): a life spent
+// selling daylight to a laptop, evenings to a phone and the salary to
+// the cat's salmon, judged in the cat's own voice, with a score.
+//
+// Run it:  MAKEFUN_OUTPUT_DIR=out node main.ts   (writes out/entry.txt)
+
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-// Your Cat's One-Line Review of Your Life Choices — one line, in the cat's
-// own voice: career, hours, money and relationships, all through feline
-// judgment, with the score the cat would actually give.
-const LINE =
+// The review itself: the cat's verdict on its human's life choices.
+const REVIEW =
   "You sold your daylight to a laptop, your evenings to a phone, and your salary to my salmon — and you still wonder why I sit on the keyboard. 2/5.";
 
-// Entry gate from the bounty rules: one line, 1-199 characters.
-const MIN_CHARS = 1;
-const MAX_CHARS = 199;
+// The gate only accepts one line of 1 to 199 characters, carrying the score.
+const GATE_MIN = 1;
+const GATE_MAX = 199;
+const SCORE = "2/5";
+const ENTRY_FILE = "entry.txt";
 
-// The review only lands as a review if the cat actually scores its human.
-const RATING = "2/5";
-
-function fail(message: string): never {
-  console.error(`error: ${message}`);
-  process.exit(1);
+function countChars(text: string): number {
+  return [...text].length;
 }
 
-function outputDir(): string {
+function isSingleLine(text: string): boolean {
+  return !text.includes("\n") && !text.includes("\r");
+}
+
+function checkReview(line: string): void {
+  const length = countChars(line);
+  if (length < GATE_MIN || length > GATE_MAX) {
+    throw new Error(`review is ${length} characters, not ${GATE_MIN}-${GATE_MAX}`);
+  }
+  if (!isSingleLine(line)) {
+    throw new Error("review must be a single line, no line breaks");
+  }
+  if (line.trim().length === 0) {
+    throw new Error("review must not be blank");
+  }
+  if (!line.includes(SCORE)) {
+    throw new Error(`review must carry the cat's score (${SCORE})`);
+  }
+}
+
+function resolveOutputDir(): string {
   return process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
 }
 
-function validate(line: string): void {
-  if (line.length < MIN_CHARS || line.length > MAX_CHARS) {
-    fail(`entry is ${line.length} chars, gate is ${MIN_CHARS}-${MAX_CHARS}`);
-  }
-  if (line.includes("\n") || line.includes("\r")) {
-    fail("entry must be a single line");
-  }
-  if (line.trim().length === 0) {
-    fail("entry must not be blank");
-  }
-  if (!line.includes(RATING)) {
-    fail(`entry must carry the cat's score (${RATING})`);
+function writeReview(line: string): string {
+  const outDir = resolveOutputDir();
+  mkdirSync(outDir, { recursive: true });
+  const outPath = join(outDir, ENTRY_FILE);
+  writeFileSync(outPath, line, "utf8");
+  return outPath;
+}
+
+function confirmWritten(path: string, expected: string): void {
+  const written = readFileSync(path, "utf8");
+  if (written !== expected) {
+    throw new Error(
+      `entry.txt does not match the cat's review (${countChars(written)} chars read back, expected ${countChars(expected)})`,
+    );
   }
 }
 
-function main(): void {
-  validate(LINE);
-  const dir = outputDir();
-  mkdirSync(dir, { recursive: true });
-  const target = join(dir, "entry.txt");
-  writeFileSync(target, LINE, "utf8");
-  const written = readFileSync(target, "utf8");
-  if (written !== LINE) {
-    fail("read-back mismatch: entry.txt does not hold the review");
-  }
-  console.log(`wrote ${LINE.length} chars to ${target}`);
-}
-
-main();
+checkReview(REVIEW);
+const entryPath = writeReview(REVIEW);
+confirmWritten(entryPath, REVIEW);
+console.log(`wrote ${countChars(REVIEW)} chars to ${entryPath}`);
